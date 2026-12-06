@@ -1,0 +1,10 @@
+{
+  "required": [
+    "security review",
+    "code quality review",
+    "Format & Validate",
+    "tflint",
+    "terraform-docs check"
+  ],
+  "postMerge": []
+}
