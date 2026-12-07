@@ -29,7 +29,13 @@ concurrency:
 jobs:
   merge:
     name: merge when green
-    if: github.event.workflow_run.event == 'pull_request'
+    # Dispatched runs count on any non-default branch: a PR opened with
+    # GITHUB_TOKEN (open-pr.yml) starts no pull_request workflows, so the
+    # opener dispatches Reviews/CI instead. decide() still applies every rule.
+    if: >-
+      github.event.workflow_run.event == 'pull_request' ||
+      (github.event.workflow_run.event == 'workflow_dispatch' &&
+       github.event.workflow_run.head_branch != github.event.repository.default_branch)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -55,6 +61,18 @@ jobs:
           if [ -z "$number" ]; then echo "no open pull request for $SHA"; exit 0; fi
           # Full PR object: the list endpoint lacks mergeable_state.
           full=$(gh api "repos/$REPO/pulls/$number" 2>/dev/null); pr=$(jsonOr "$full" "$pr")
+          # CodeQL default setup (and any workflow not listed under workflow_run)
+          # can finish after the last run that wakes this job, which would leave
+          # the PR held with nothing left to wake it. Wait, bounded, for every
+          # other check on this commit to complete before deciding. decide()
+          # still holds on anything not completed after the wait.
+          for _ in $(seq 1 24); do   # at most 8 minutes, inside the 10-minute job timeout
+            running=$(gh api --paginate "repos/$REPO/commits/$SHA/check-runs" \
+              --jq '[.check_runs[] | select(.status != "completed" and .name != "merge when green")] | length' 2>/dev/null | jq -s 'add // 0' 2>/dev/null || echo 0)
+            [ "${running:-0}" = "0" ] && break
+            echo "waiting for $running other check(s) to finish"
+            sleep 20
+          done
           checks=$(gh api --paginate "repos/$REPO/commits/$SHA/check-runs" --jq '.check_runs[] | {name, status, conclusion}' 2>/dev/null | jq -sc '.' 2>/dev/null)
           checks=$(jsonOr "$checks" '[]')
           files=$(gh api --paginate "repos/$REPO/pulls/$number/files" --jq '.[].filename' 2>/dev/null | jq -Rsc 'split("\n") | map(select(length > 0))' 2>/dev/null)
