@@ -25,6 +25,6 @@ jobs:
       contents: read
       pull-requests: write
       actions: write
-    uses: ctopherwilliams/autopilot-workflows/.github/workflows/open-pr.yml@750b272051521ceabdf4aeed496a12f7768662f0
+    uses: ctopherwilliams/autopilot-workflows/.github/workflows/open-pr.yml@4dbcfcaec51d156f965665196f25d4380cd5f3cb
     with:
       review-workflows: reviews.yml ci.yml
