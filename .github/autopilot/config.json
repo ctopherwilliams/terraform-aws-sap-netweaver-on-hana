@@ -4,7 +4,8 @@
     "code quality review",
     "Format & Validate",
     "tflint",
-    "terraform-docs check"
+    "terraform-docs check",
+    "ai review / verdict"
   ],
   "postMerge": []
 }
